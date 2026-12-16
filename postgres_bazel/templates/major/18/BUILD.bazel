@@ -767,16 +767,27 @@ autoconf(
         "//conditions:default": [checks.AC_DEFINE("DLSUFFIX", "\".so\"")],
     }) + select({
         # GCC/Clang-only spellings. `__int128` is GCC/Clang-only (MSVC
-        # has no 128-bit integer type); `gnu_printf` is the GCC format
-        # archetype; `__typeof__` is a GCC extension. postgres's `c.h`
-        # has `#ifdef PG_INT128_TYPE` and `#ifdef typeof` guards, so
-        # leaving these undefined on MSVC is the right behavior.
+        # has no 128-bit integer type); `__typeof__` is a GCC extension.
+        # postgres's `c.h` has `#ifdef PG_INT128_TYPE` and `#ifdef typeof`
+        # guards, so leaving these undefined on MSVC is the right behavior.
         ":_msvc_like": [],
         "//conditions:default": [
             checks.AC_DEFINE("PG_INT128_TYPE", "__int128"),
+            checks.AC_DEFINE("typeof", "__typeof__"),
+        ],
+    }) + select({
+        # Same pick as PGAC_PRINTF_ARCHETYPE in postgres's own configure.
+        # clang rejects `gnu_printf` with a -Wignored-attributes warning on
+        # every pg_attribute_printf declaration a translation unit includes;
+        # `__syslog__` is the clang spelling that still accepts `%m`.
+        ":_msvc_like": [],
+        "@rules_cc//cc/compiler:clang": [
+            checks.AC_DEFINE("PG_C_PRINTF_ATTRIBUTE", "__syslog__"),
+            checks.AC_DEFINE("PG_CXX_PRINTF_ATTRIBUTE", "__syslog__"),
+        ],
+        "//conditions:default": [
             checks.AC_DEFINE("PG_C_PRINTF_ATTRIBUTE", "gnu_printf"),
             checks.AC_DEFINE("PG_CXX_PRINTF_ATTRIBUTE", "gnu_printf"),
-            checks.AC_DEFINE("typeof", "__typeof__"),
         ],
     }) + select({
         ":_x86_64_gcc_like": [
